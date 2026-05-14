@@ -1,0 +1,35 @@
+#relf-reflection agent - paystub extractor agent
+
+Extraction agent -> 
+Validation agent -> 
+reflection agent -> validation agent failed 
+memory -> what, what, mistakes -> memory.json
+
+
+#How will reflection work?
+
+PDF input -> [Extraction agent] <------- #load from memory.json 
+-> extracted json ---> [Validation Agent] 
+                             |
+                             |
+                             v 
+                             is_valid = True. -> no reflection
+                             is_valid = False. ---> [RA]
+                                                 --> correction
+                                                 ---> memory.json
+
+## memory json will grow with file, not scalable
+dont load all previous -> last 3 learning, problem 
+
+
+#Folder structure
+.
+└── self-reflection-agent/
+    ├── .env                   #api credential are hidden 
+    ├── crewai_extraction.py   # main application
+    ├── requirements.txt       # python depen
+    ├── memory.json            # auto-gen rule, mistakes
+    └── README.MD              #what, how, what gunction, how to load whcih 
+
+
+    global.anthropic.claude-sonnet-4-5-20250929-v1:0
