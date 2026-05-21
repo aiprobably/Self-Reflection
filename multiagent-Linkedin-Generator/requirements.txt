@@ -1,0 +1,13 @@
+# ── Core multi-agent framework ──
+crewai>=0.80.0
+
+# ── AWS Bedrock LLM backend (main agents) ──
+boto3>=1.34.0
+
+# ── Research tool ──
+tavily-python>=0.3.3
+
+# ── Utilities ──
+python-dotenv>=1.0.0
+pyyaml>=6.0
+pydantic>=2.5.0

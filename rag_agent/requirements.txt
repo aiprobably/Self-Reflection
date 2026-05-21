@@ -1,0 +1,25 @@
+# Core LangChain stack — pinned to tested-compatible versions
+langchain==0.3.25
+langchain-core==0.3.59
+langchain-community==0.3.24
+langchain-aws==0.2.14
+langchain-text-splitters==0.3.8
+
+# LangGraph (agent graph runtime)
+langgraph==0.2.69
+
+# Observability
+langfuse==2.60.4
+
+# Embeddings + Vector store
+fastembed==0.4.2
+faiss-cpu==1.9.0
+
+# PDF loading
+pypdf==5.9.0
+
+# Web search fallback
+tavily-python==0.5.4
+
+# Env management
+python-dotenv==1.1.0

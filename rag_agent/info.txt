@@ -1,0 +1,18 @@
+#Folder structure
+.
+└── rag_agent/
+    ├── .env             # api keys never hardcode any keys in the program
+    ├── requirements.txt # version
+    ├── config.py #single source of truth, 
+    ├── memory.py # Conversatop history, Inmemeorychatmesagehistory ConversationBuffeMemory
+    ├── guardrails.py #python logic, 
+    ├── ingest.py #load pdf -> chunk -> embed -> vector db, Run once reuse forever 
+    ├── self_Critique.py # second llm, judge 
+    ├── agent.py 
+    ├── main.py #chat loop 
+    └── docs/
+        └── .pdf
+
+#building product -> backend -> front end -> 
+
+Hey Guys, Lets start in 2-3 minutes, waiting for others to join

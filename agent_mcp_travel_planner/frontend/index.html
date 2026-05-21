@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Travel Agent MCP</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            navy:   { DEFAULT: '#0f172a', card: '#1e293b', border: '#334155' },
+            accent: { DEFAULT: '#6366f1', hover: '#4f46e5', light: '#818cf8' },
+          },
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+        }
+      }
+    }
+  </script>
+
+  <style>
+    .chat-scroll::-webkit-scrollbar { width: 6px; }
+    .chat-scroll::-webkit-scrollbar-track { background: #0f172a; }
+    .chat-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+
+    @keyframes bounce-dot {
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+      40%           { transform: translateY(-6px); opacity: 1; }
+    }
+    .dot { animation: bounce-dot 1.2s infinite; }
+    .dot:nth-child(2) { animation-delay: 0.2s; }
+    .dot:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes slide-in {
+      from { opacity: 0; transform: translateX(-8px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+    .tool-entry { animation: slide-in 0.2s ease-out; }
+
+    .modal-overlay {
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(4px);
+    }
+  </style>
+</head>
+
+<body class="font-sans bg-navy text-slate-200 min-h-screen">
+
+  <div class="bg-navy-card border-b border-navy-border px-4 py-2 flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <span class="text-lg font-bold text-accent">✈ Travel Agent</span>
+      <span class="text-xs text-slate-500">powered by MCP + AWS Bedrock</span>
+    </div>
+    <div id="tools-badge" class="text-xs bg-navy-card border border-navy-border rounded-full px-3 py-1 text-slate-400">
+      Connecting to MCP servers...
+    </div>
+  </div>
+
+  <div class="flex h-[calc(100vh-41px)]">
+
+    <aside class="w-72 flex-shrink-0 border-r border-navy-border flex flex-col bg-navy-card">
+      <div class="p-4 border-b border-navy-border">
+        <h2 class="font-semibold text-sm text-slate-300 flex items-center gap-2">
+          🗺 Saved Trips
+          <span class="ml-auto text-xs text-slate-500" id="trip-count">0 files</span>
+        </h2>
+        <p class="text-xs text-slate-500 mt-1">Auto-updates every 5 seconds</p>
+      </div>
+      <div id="trips-list" class="flex-1 overflow-y-auto p-3 space-y-2 chat-scroll">
+        <p class="text-xs text-slate-500 text-center mt-4">
+          Ask the agent to save a trip itinerary and it will appear here.
+        </p>
+      </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col overflow-hidden">
+
+      <div id="chat-messages"
+           class="flex-1 overflow-y-auto p-4 space-y-4 chat-scroll">
+        <div class="flex justify-start">
+          <div class="max-w-2xl bg-navy-card border border-navy-border rounded-xl rounded-tl-none px-4 py-3">
+            <p class="text-sm text-slate-300 font-medium mb-1">🤖 Travel Agent</p>
+            <p class="text-sm text-slate-200">
+              Hello! I'm your AI travel agent, connected to <strong class="text-accent">3 MCP servers</strong>:
+              Tavily Search, Filesystem, and Sequential Thinking.
+            </p>
+            <p class="text-sm text-slate-300 mt-2">Try asking me:</p>
+            <ul class="mt-1 space-y-1 text-xs text-accent-light">
+              <li>→ "Plan a 5-day trip to Kyoto in April"</li>
+              <li>→ "What visa do I need for Japan as a US citizen?"</li>
+              <li>→ "Save my Kyoto itinerary to kyoto_april.txt"</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="border-t border-navy-border">
+        <button onclick="toggleDrawer()"
+                class="w-full px-4 py-2 flex items-center justify-between text-xs text-slate-400 hover:bg-navy-card transition-colors">
+          <span class="flex items-center gap-2">
+            🔧 <span id="drawer-label">Agent Tool Calls</span>
+          </span>
+          <span id="drawer-chevron">▲</span>
+        </button>
+        <div id="tool-drawer"
+             class="px-4 pb-2 space-y-1 max-h-40 overflow-y-auto chat-scroll border-t border-navy-border bg-navy">
+          <p class="text-xs text-slate-500 py-2 text-center" id="drawer-empty">
+            Tool calls will appear here during agent execution.
+          </p>
+        </div>
+      </div>
+
+      <div class="border-t border-navy-border p-4 flex gap-3 bg-navy-card">
+        <textarea id="user-input"
+                  rows="2"
+                  placeholder="Ask about a destination, visa, hotels, flights..."
+                  class="flex-1 bg-navy border border-navy-border rounded-lg px-3 py-2 text-sm text-slate-200 placeholder-slate-500 resize-none focus:outline-none focus:border-accent transition-colors"
+                  onkeydown="handleKeyDown(event)"></textarea>
+        <button id="send-btn"
+                onclick="sendMessage()"
+                class="px-5 py-2 bg-accent hover:bg-accent-hover text-white font-medium text-sm rounded-lg transition-colors self-end disabled:opacity-50 disabled:cursor-not-allowed">
+          Send
+        </button>
+      </div>
+    </main>
+  </div>
+
+  <div id="file-modal"
+       class="hidden fixed inset-0 modal-overlay z-50 flex items-center justify-center p-4"
+       onclick="closeModal(event)">
+    <div class="bg-navy-card border border-navy-border rounded-xl max-w-2xl w-full max-h-[80vh] flex flex-col">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-navy-border">
+        <h3 id="modal-title" class="font-semibold text-slate-200 text-sm"></h3>
+        <button onclick="document.getElementById('file-modal').classList.add('hidden')"
+                class="text-slate-400 hover:text-slate-200 text-lg leading-none">✕</button>
+      </div>
+      <pre id="modal-content"
+           class="p-4 text-xs text-slate-300 overflow-auto flex-1 whitespace-pre-wrap font-mono"></pre>
+    </div>
+  </div>
+
+  <script>
+    let conversationHistory = [];
+    let isStreaming = false;
+    let drawerOpen = true;
+
+    document.addEventListener('DOMContentLoaded', () => {
+      fetchTools();
+      fetchTrips();
+      setInterval(fetchTrips, 5000);
+    });
+
+    async function fetchTools() {
+      try {
+        const res = await fetch('/tools');
+        const data = await res.json();
+        const badge = document.getElementById('tools-badge');
+        badge.textContent = `${data.total_tools} tools connected across ${data.servers_connected.length} MCP servers`;
+        badge.classList.add('text-green-400');
+        badge.classList.remove('text-slate-400');
+      } catch (e) {
+        document.getElementById('tools-badge').textContent = 'MCP servers not reachable';
+      }
+    }
+
+    async function fetchTrips() {
+      try {
+        const res = await fetch('/itinerary');
+        const data = await res.json();
+        const list = document.getElementById('trips-list');
+        const count = document.getElementById('trip-count');
+
+        count.textContent = `${data.files.length} file${data.files.length !== 1 ? 's' : ''}`;
+
+        if (data.files.length === 0) {
+          list.innerHTML = `<p class="text-xs text-slate-500 text-center mt-4">
+            Ask the agent to save a trip itinerary and it will appear here.</p>`;
+          return;
+        }
+
+        list.innerHTML = data.files.map(f => `
+          <button onclick="showFile('${escHtml(f.name)}', \`${escJs(f.content)}\`)"
+                  class="w-full text-left bg-navy border border-navy-border rounded-lg p-3 hover:border-accent transition-colors">
+            <p class="text-xs font-medium text-slate-200 truncate">📄 ${escHtml(f.name)}</p>
+            <p class="text-xs text-slate-500 mt-1">${f.size} bytes</p>
+          </button>
+        `).join('');
+      } catch (e) { }
+    }
+
+    function showFile(name, content) {
+      document.getElementById('modal-title').textContent = name;
+      document.getElementById('modal-content').textContent = content;
+      document.getElementById('file-modal').classList.remove('hidden');
+    }
+
+    function closeModal(event) {
+      if (event.target === document.getElementById('file-modal')) {
+        document.getElementById('file-modal').classList.add('hidden');
+      }
+    }
+
+    function toggleDrawer() {
+      drawerOpen = !drawerOpen;
+      const drawer = document.getElementById('tool-drawer');
+      const chevron = document.getElementById('drawer-chevron');
+      drawer.style.display = drawerOpen ? '' : 'none';
+      chevron.textContent = drawerOpen ? '▲' : '▼';
+    }
+
+    function handleKeyDown(event) {
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        sendMessage();
+      }
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById('user-input');
+      const message = input.value.trim();
+      if (!message || isStreaming) return;
+
+      input.value = '';
+      setStreaming(true);
+      clearToolDrawer();
+      appendUserBubble(message);
+
+      const assistantBubble = appendAssistantBubble();
+      let fullAssistantText = '';
+
+      try {
+        const response = await fetch('/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: message,
+            history: conversationHistory,
+          }),
+        });
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let streamDone = false;
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+
+          const parts = buffer.split('\n\n');
+          buffer = parts.pop();
+
+          for (const part of parts) {
+            const dataLine = part.split('\n').find(l => l.startsWith('data: '));
+            if (!dataLine) continue;
+            const jsonStr = dataLine.slice(6).trim();
+            if (!jsonStr) continue;
+
+            try {
+              const event = JSON.parse(jsonStr);
+              fullAssistantText = handleSSEEvent(event, assistantBubble, fullAssistantText);
+              if (event.type === 'done') streamDone = true;
+            } catch (e) { }
+          }
+
+          if (streamDone) {
+            reader.cancel();
+            break;
+          }
+        }
+      } catch (err) {
+        appendToAssistantBubble(assistantBubble, `\n[Connection error: ${err.message}]`);
+      }
+
+      conversationHistory.push(
+        { role: 'user',      content: [{ text: message }] },
+        { role: 'assistant', content: [{ text: fullAssistantText || '(no response)' }] }
+      );
+
+      setStreaming(false);
+      scrollToBottom();
+    }
+
+    function handleSSEEvent(event, bubble, accText) {
+      switch (event.type) {
+        case 'tool_call':
+          addToolCallEntry(event.tool, event.args);
+          removeThinkingDots(bubble);
+          break;
+
+        case 'tool_result':
+          addToolResultEntry(event.tool, event.result);
+          break;
+
+        case 'token':
+          removeThinkingDots(bubble);
+          appendToAssistantBubble(bubble, event.content);
+          accText += event.content;
+          scrollToBottom();
+          break;
+
+        case 'done':
+          if (accText && !bubble.textEl.textContent) {
+            appendToAssistantBubble(bubble, accText);
+          }
+          if (bubble.dots && bubble.dots.parentNode) bubble.dots.remove();
+          bubble.textEl.classList.remove('hidden');
+          scrollToBottom();
+          break;
+      }
+      return accText;
+    }
+
+    function appendUserBubble(text) {
+      const chat = document.getElementById('chat-messages');
+      const div = document.createElement('div');
+      div.className = 'flex justify-end';
+      div.innerHTML = `
+        <div class="max-w-xl bg-accent rounded-xl rounded-tr-none px-4 py-3">
+          <p class="text-sm text-white whitespace-pre-wrap">${escHtml(text)}</p>
+        </div>`;
+      chat.appendChild(div);
+      scrollToBottom();
+    }
+
+    function appendAssistantBubble() {
+      const chat = document.getElementById('chat-messages');
+      const wrapper = document.createElement('div');
+      wrapper.className = 'flex justify-start';
+
+      const card = document.createElement('div');
+      card.className = 'max-w-2xl bg-navy-card border border-navy-border rounded-xl rounded-tl-none px-4 py-3';
+
+      const label = document.createElement('p');
+      label.className = 'text-sm text-slate-300 font-medium mb-1';
+      label.textContent = '🤖 Travel Agent';
+
+      const dots = document.createElement('div');
+      dots.id = 'thinking-dots';
+      dots.className = 'flex gap-1 items-center h-5';
+      dots.innerHTML = `
+        <span class="dot w-2 h-2 bg-slate-400 rounded-full"></span>
+        <span class="dot w-2 h-2 bg-slate-400 rounded-full"></span>
+        <span class="dot w-2 h-2 bg-slate-400 rounded-full"></span>`;
+
+      const textEl = document.createElement('p');
+      textEl.className = 'text-sm text-slate-200 whitespace-pre-wrap hidden';
+      textEl.id = 'assistant-text-' + Date.now();
+
+      card.appendChild(label);
+      card.appendChild(dots);
+      card.appendChild(textEl);
+      wrapper.appendChild(card);
+      chat.appendChild(wrapper);
+      scrollToBottom();
+
+      return { card, dots, textEl };
+    }
+
+    function removeThinkingDots(bubble) {
+      if (bubble.dots && bubble.dots.parentNode) {
+        bubble.dots.remove();
+        bubble.textEl.classList.remove('hidden');
+      }
+    }
+
+    function appendToAssistantBubble(bubble, text) {
+      if (bubble.dots && bubble.dots.parentNode) bubble.dots.remove();
+      bubble.textEl.classList.remove('hidden');
+      bubble.textEl.textContent += text;
+    }
+
+    function clearToolDrawer() {
+      const drawer = document.getElementById('tool-drawer');
+      drawer.innerHTML = `<p class="text-xs text-slate-500 py-2 text-center" id="drawer-empty">
+        Tool calls will appear here during agent execution.</p>`;
+      document.getElementById('drawer-label').textContent = 'Agent Tool Calls';
+    }
+
+    function addToolCallEntry(toolName, args) {
+      const drawer = document.getElementById('tool-drawer');
+      const empty = document.getElementById('drawer-empty');
+      if (empty) empty.remove();
+
+      const count = drawer.querySelectorAll('.tool-entry').length + 1;
+      document.getElementById('drawer-label').textContent = `Agent Tool Calls (${count})`;
+
+      const entry = document.createElement('div');
+      entry.className = 'tool-entry bg-navy border border-navy-border rounded-lg p-2';
+      entry.dataset.tool = toolName;
+
+      const argsPreview = JSON.stringify(args).slice(0, 80);
+
+      entry.innerHTML = `
+        <div class="flex items-center gap-2">
+          <span class="text-yellow-400 text-xs">🔧</span>
+          <span class="text-xs font-medium text-accent">${escHtml(toolName)}</span>
+          <span class="ml-auto text-xs text-slate-500 font-mono truncate max-w-xs">${escHtml(argsPreview)}…</span>
+        </div>`;
+      drawer.appendChild(entry);
+      drawer.scrollTop = drawer.scrollHeight;
+    }
+
+    function addToolResultEntry(toolName, result) {
+      const drawer = document.getElementById('tool-drawer');
+      const entries = [...drawer.querySelectorAll('.tool-entry')];
+      const entry = entries.reverse().find(e => e.dataset.tool === toolName);
+
+      const resultDiv = document.createElement('div');
+      resultDiv.className = 'mt-1 flex items-start gap-2';
+      const preview = (result || '').slice(0, 100);
+      resultDiv.innerHTML = `
+        <span class="text-green-400 text-xs mt-0.5">✅</span>
+        <span class="text-xs text-slate-400 font-mono truncate">${escHtml(preview)}…</span>`;
+
+      if (entry) {
+        entry.appendChild(resultDiv);
+      } else {
+        drawer.appendChild(resultDiv);
+      }
+      drawer.scrollTop = drawer.scrollHeight;
+    }
+
+    function setStreaming(state) {
+      isStreaming = state;
+      const btn = document.getElementById('send-btn');
+      const inp = document.getElementById('user-input');
+      btn.disabled = state;
+      inp.disabled = state;
+      btn.textContent = state ? 'Working…' : 'Send';
+    }
+
+    function scrollToBottom() {
+      const chat = document.getElementById('chat-messages');
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    function escHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function escJs(str) {
+      return String(str).replace(/\\/g, '\\\\').replace(/`/g, '\\`');
+    }
+  </script>
+</body>
+</html>
